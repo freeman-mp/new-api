@@ -33,6 +33,61 @@ import type { Channel, ChannelSettings, ChannelOtherSettings } from '../types'
 // Channel Type Utilities
 // ============================================================================
 
+export const CHANNEL_TYPE_GEMINI = 24
+
+export const OPENCODE_GEMINI_COMPAT_LABEL = 'opencode Gemini Compat'
+
+export function getNewApiClientBaseUrl(): string {
+  if (typeof window !== 'undefined' && window.location.origin) {
+    return `${window.location.origin}/v1`
+  }
+  return '/v1'
+}
+
+function parseChannelOtherSettingsValue(
+  settings: string | ChannelOtherSettings | null | undefined
+): ChannelOtherSettings {
+  if (!settings) return {}
+  if (typeof settings !== 'string') return settings
+  if (!settings.trim()) return {}
+  try {
+    const parsed = JSON.parse(settings)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as ChannelOtherSettings
+    }
+  } catch {
+    return {}
+  }
+  return {}
+}
+
+export function isOpencodeGeminiCompatSettings(
+  settings: string | ChannelOtherSettings | null | undefined
+): boolean {
+  return (
+    parseChannelOtherSettingsValue(settings).opencode_gemini_compat_enabled ===
+    true
+  )
+}
+
+export function isOpencodeGeminiCompatChannel(
+  channel: Pick<Channel, 'type' | 'settings'> | null | undefined
+): boolean {
+  return (
+    channel?.type === CHANNEL_TYPE_GEMINI &&
+    isOpencodeGeminiCompatSettings(channel.settings)
+  )
+}
+
+export function getChannelTypeDisplayLabel(
+  channel: Pick<Channel, 'type' | 'settings'>
+): string {
+  if (isOpencodeGeminiCompatChannel(channel)) {
+    return OPENCODE_GEMINI_COMPAT_LABEL
+  }
+  return getChannelTypeLabel(channel.type)
+}
+
 /**
  * Get human-readable channel type label
  */
