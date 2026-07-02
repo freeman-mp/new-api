@@ -181,6 +181,7 @@ func (a *Adaptor) ConvertOpenAIRequest(c *gin.Context, info *relaycommon.RelayIn
 	if request == nil {
 		return nil, errors.New("request is nil")
 	}
+	preprocessOpencodeGeminiCompatRequest(info, request)
 
 	geminiRequest, err := CovertOpenAI2Gemini(c, *request, info)
 	if err != nil {

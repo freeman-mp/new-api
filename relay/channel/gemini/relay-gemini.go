@@ -512,7 +512,10 @@ func CovertOpenAI2Gemini(c *gin.Context, textRequest dto.GeneralOpenAIRequest, i
 						Arguments:    args,
 					},
 				}
-				if shouldAttachThoughtSignature && !signatureAttached && hasFunctionCallContent(toolCall.FunctionCall) && len(toolCall.ThoughtSignature) == 0 {
+				if len(call.Signature) > 0 {
+					toolCall.ThoughtSignature = cloneRawMessage(call.Signature)
+					signatureAttached = true
+				} else if shouldAttachThoughtSignature && !signatureAttached && hasFunctionCallContent(toolCall.FunctionCall) && len(toolCall.ThoughtSignature) == 0 {
 					toolCall.ThoughtSignature = json.RawMessage(strconv.Quote(thoughtSignatureBypassValue))
 					signatureAttached = true
 				}
@@ -1001,7 +1004,7 @@ func getResponseToolCall(item *dto.GeminiPart) *dto.ToolCallResponse {
 	if err != nil {
 		return nil
 	}
-	return &dto.ToolCallResponse{
+	toolCall := &dto.ToolCallResponse{
 		ID:   fmt.Sprintf("call_%s", common.GetUUID()),
 		Type: "function",
 		Function: dto.FunctionResponse{
@@ -1009,6 +1012,10 @@ func getResponseToolCall(item *dto.GeminiPart) *dto.ToolCallResponse {
 			Name:      item.FunctionCall.FunctionName,
 		},
 	}
+	if len(item.ThoughtSignature) > 0 {
+		toolCall.Signature = cloneRawMessage(item.ThoughtSignature)
+	}
+	return toolCall
 }
 
 func buildUsageFromGeminiMetadata(metadata dto.GeminiUsageMetadata, fallbackPromptTokens int) dto.Usage {
@@ -1438,6 +1445,7 @@ func GeminiChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *
 				nextToolCallIndexByChoice[choiceKey] = idx + 1
 				m[tool.ID] = idx
 				tool.SetIndex(idx)
+				storeOpencodeGeminiToolCallSignature(info, tool.ID, tool.Signature)
 			}
 		}
 
@@ -1550,6 +1558,7 @@ func GeminiChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.R
 	}
 	fullTextResponse := responseGeminiChat2OpenAI(c, &geminiResponse)
 	fullTextResponse.Model = info.UpstreamModelName
+	storeOpencodeGeminiToolCallSignaturesFromTextResponse(info, fullTextResponse)
 	usage := buildUsageFromGeminiMetadata(geminiResponse.UsageMetadata, info.GetEstimatePromptTokens())
 
 	fullTextResponse.Usage = usage
