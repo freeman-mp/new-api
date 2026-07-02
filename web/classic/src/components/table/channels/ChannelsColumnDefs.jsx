@@ -53,14 +53,23 @@ import { FaRandom } from 'react-icons/fa';
 
 const OPENCODE_GEMINI_COMPAT_LABEL = 'opencode Gemini Compat';
 
+const parseChannelSettings = (settings) => {
+  if (!settings) return {};
+  if (typeof settings === 'object') return settings;
+  if (typeof settings !== 'string' || !settings.trim()) return {};
+  try {
+    return JSON.parse(settings);
+  } catch (error) {
+    return {};
+  }
+};
+
 const isOpencodeGeminiCompatChannel = (record) => {
   if (Number(record?.type) !== 24 || !record?.settings) return false;
-  try {
-    const settings = JSON.parse(record.settings);
-    return settings?.opencode_gemini_compat_enabled === true;
-  } catch (error) {
-    return false;
-  }
+  return (
+    parseChannelSettings(record.settings)?.opencode_gemini_compat_enabled ===
+    true
+  );
 };
 
 // Render functions
