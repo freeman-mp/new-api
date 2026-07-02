@@ -150,9 +150,6 @@ import {
   type ChannelFormValues,
   deduplicateKeys,
   getChannelTypeIcon,
-  getNewApiClientBaseUrl,
-  isOpencodeGeminiCompatSettings,
-  OPENCODE_GEMINI_COMPAT_LABEL,
   getKeyPromptForType,
   parseModelsString,
   formatModelsArray,
@@ -759,17 +756,6 @@ export function ChannelMutateDrawer({
     },
   })
 
-  const isOpencodeGeminiCompat = useMemo(
-    () =>
-      currentType === 24 && isOpencodeGeminiCompatSettings(currentSettings),
-    [currentSettings, currentType]
-  )
-
-  const opencodeGeminiCompatApiAddress = useMemo(
-    () => getNewApiClientBaseUrl(),
-    []
-  )
-
   useEffect(() => {
     if (!open) {
       resetDoubaoApiUnlock()
@@ -847,22 +833,17 @@ export function ChannelMutateDrawer({
     [currentModels]
   )
 
-  const currentTypeLabel = useMemo(() => {
-    if (isOpencodeGeminiCompat) return OPENCODE_GEMINI_COMPAT_LABEL
-    return (
+  const currentTypeLabel = useMemo(
+    () =>
       CHANNEL_TYPE_OPTIONS.find((option) => option.value === currentType)
-        ?.label || `#${currentType}`
-    )
-  }, [currentType, isOpencodeGeminiCompat])
+        ?.label || `#${currentType}`,
+    [currentType]
+  )
 
   const channelTypeOptions = useMemo(() => {
     const options = CHANNEL_TYPE_OPTIONS.map((option) => ({
       value: String(option.value),
-      label: t(
-        isOpencodeGeminiCompat && option.value === 24
-          ? OPENCODE_GEMINI_COMPAT_LABEL
-          : option.label
-      ),
+      label: t(option.label),
       icon: <ChannelTypeLogo type={option.value} size={16} />,
     }))
     if (!options.some((option) => Number(option.value) === currentType)) {
@@ -873,7 +854,7 @@ export function ChannelMutateDrawer({
       })
     }
     return options
-  }, [currentType, isOpencodeGeminiCompat, t])
+  }, [currentType, t])
 
   const formErrors = form.formState.errors
   const identityHasErrors = Boolean(
@@ -1991,16 +1972,6 @@ export function ChannelMutateDrawer({
                           </Alert>
                         )}
 
-                        {isOpencodeGeminiCompat && (
-                          <Alert>
-                            <AlertDescription>
-                              {t(
-                                'This channel uses opencode Gemini compatibility mode. Clients should use the New API OpenAI-compatible endpoint shown below.'
-                              )}
-                            </AlertDescription>
-                          </Alert>
-                        )}
-
                         {sensitiveLocked && (
                           <Alert className='border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50'>
                             <AlertDescription>
@@ -2651,50 +2622,31 @@ export function ChannelMutateDrawer({
                             )}
 
                             {/* General base_url for other types */}
-                            {isOpencodeGeminiCompat && (
-                              <FormItem>
-                                <FormLabel>{t('API Address')}</FormLabel>
-                                <FormControl>
-                                  <Input
-                                    value={opencodeGeminiCompatApiAddress}
-                                    readOnly
-                                    disabled
-                                  />
-                                </FormControl>
-                                <FormDescription>
-                                  {t(
-                                    'This is the client-facing New API address; upstream routing is managed by the channel.'
-                                  )}
-                                </FormDescription>
-                              </FormItem>
-                            )}
-
-                            {!isOpencodeGeminiCompat &&
-                              ![3, 8, 22, 36, 45].includes(currentType) && (
-                                <FormField
-                                  control={form.control}
-                                  name='base_url'
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>{t('Base URL')}</FormLabel>
-                                      <FormControl>
-                                        <Input
-                                          placeholder={t(
-                                            FIELD_PLACEHOLDERS.BASE_URL
-                                          )}
-                                          {...field}
-                                        />
-                                      </FormControl>
-                                      <FormDescription>
-                                        {t(
-                                          'Custom API base URL. For official channels, New API has built-in addresses. Only fill this for third-party proxy sites or special endpoints. Do not add /v1 or trailing slash.'
+                            {![3, 8, 22, 36, 45].includes(currentType) && (
+                              <FormField
+                                control={form.control}
+                                name='base_url'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>{t('Base URL')}</FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        placeholder={t(
+                                          FIELD_PLACEHOLDERS.BASE_URL
                                         )}
-                                      </FormDescription>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                              )}
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <FormDescription>
+                                      {t(
+                                        'Custom API base URL. For official channels, New API has built-in addresses. Only fill this for third-party proxy sites or special endpoints. Do not add /v1 or trailing slash.'
+                                      )}
+                                    </FormDescription>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            )}
 
                             {currentType === CHANNEL_TYPE_ADVANCED_CUSTOM && (
                               <FormField

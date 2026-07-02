@@ -31,10 +31,6 @@ import {
   stringifyAdvancedCustomConfig,
   validateAdvancedCustomConfig,
 } from './advanced-custom'
-import {
-  CHANNEL_TYPE_GEMINI,
-  isOpencodeGeminiCompatSettings,
-} from './channel-utils'
 
 // ============================================================================
 // Form Validation Schema
@@ -647,13 +643,6 @@ function normalizeBaseUrl(value: string | undefined): string {
     .replace(/\/+$/, '')
 }
 
-function isOpencodeGeminiCompatFormData(formData: ChannelFormValues): boolean {
-  return (
-    formData.type === CHANNEL_TYPE_GEMINI &&
-    isOpencodeGeminiCompatSettings(formData.settings)
-  )
-}
-
 /**
  * Transform form data to API payload for creating channel
  */
@@ -664,14 +653,11 @@ export function transformFormDataToCreatePayload(formData: ChannelFormValues): {
   channel: Partial<Channel>
 } {
   const mode = formData.multi_key_mode || 'single'
-  const isOpencodeGeminiCompat = isOpencodeGeminiCompatFormData(formData)
 
   const channel: Partial<Channel> = {
     name: formData.name,
     type: formData.type,
-    base_url: isOpencodeGeminiCompat
-      ? ''
-      : normalizeBaseUrl(formData.base_url) || null,
+    base_url: normalizeBaseUrl(formData.base_url) || null,
     key: formData.key,
     openai_organization: formData.openai_organization || null,
     models: formData.models,
@@ -699,10 +685,6 @@ export function transformFormDataToCreatePayload(formData: ChannelFormValues): {
     }
   })
 
-  if (isOpencodeGeminiCompat) {
-    channel.base_url = ''
-  }
-
   return {
     mode,
     multi_key_mode:
@@ -720,15 +702,11 @@ export function transformFormDataToUpdatePayload(
   formData: ChannelFormValues,
   channelId: number
 ): Partial<Channel> {
-  const isOpencodeGeminiCompat = isOpencodeGeminiCompatFormData(formData)
-
   const payload: Partial<Channel> = {
     id: channelId,
     name: formData.name,
     type: formData.type,
-    base_url: isOpencodeGeminiCompat
-      ? null
-      : normalizeBaseUrl(formData.base_url) || null,
+    base_url: normalizeBaseUrl(formData.base_url) || null,
     openai_organization: formData.openai_organization || null,
     models: formData.models,
     group: formatGroups(formData.group),
@@ -760,9 +738,7 @@ export function transformFormDataToUpdatePayload(
   })
 
   // Send explicit empty strings for nullable fields so GORM updates can clear them.
-  payload.base_url = isOpencodeGeminiCompat
-    ? ''
-    : normalizeBaseUrl(formData.base_url) || ''
+  payload.base_url = normalizeBaseUrl(formData.base_url) || ''
   payload.openai_organization = formData.openai_organization || ''
   payload.test_model = formData.test_model || ''
   payload.tag = formData.tag || ''

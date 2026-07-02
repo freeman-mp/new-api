@@ -127,24 +127,6 @@ const PARAM_OVERRIDE_OPERATIONS_TEMPLATE = {
 };
 
 const DEPRECATED_DOUBAO_CODING_PLAN_BASE_URL = 'doubao-coding-plan';
-const OPENCODE_GEMINI_COMPAT_LABEL = 'opencode Gemini Compat';
-
-function isOpencodeGeminiCompatSettings(settings) {
-  if (!settings || typeof settings !== 'string') return false;
-  try {
-    const parsed = JSON.parse(settings);
-    return parsed?.opencode_gemini_compat_enabled === true;
-  } catch (error) {
-    return false;
-  }
-}
-
-function getNewApiClientBaseUrl() {
-  if (typeof window !== 'undefined' && window.location.origin) {
-    return `${window.location.origin}/v1`;
-  }
-  return '/v1';
-}
 
 // 支持并且已适配通过接口获取模型列表的渠道类型
 const MODEL_FETCHABLE_TYPES = new Set([
@@ -269,13 +251,6 @@ const EditChannelModal = (props) => {
   const [keyMode, setKeyMode] = useState('append'); // 密钥模式：replace（覆盖）或 append（追加）
   const [isEnterpriseAccount, setIsEnterpriseAccount] = useState(false); // 是否为企业账户
   const [doubaoApiEditUnlocked, setDoubaoApiEditUnlocked] = useState(false); // 豆包渠道自定义 API 地址隐藏入口
-  const isOpencodeGeminiCompat =
-    Number(inputs.type) === 24 &&
-    isOpencodeGeminiCompatSettings(inputs.settings);
-  const opencodeGeminiCompatApiAddress = useMemo(
-    () => getNewApiClientBaseUrl(),
-    [],
-  );
   const redirectModelList = useMemo(() => {
     const mapping = inputs.model_mapping;
     if (typeof mapping !== 'string') return [];
@@ -1574,13 +1549,6 @@ const EditChannelModal = (props) => {
     let localInputs = { ...formValues };
     localInputs.param_override = inputs.param_override;
 
-    if (
-      Number(localInputs.type) === 24 &&
-      isOpencodeGeminiCompatSettings(localInputs.settings)
-    ) {
-      localInputs.base_url = '';
-    }
-
     if (localInputs.type === 57) {
       if (batch) {
         showInfo(t('Codex 渠道不支持批量创建'));
@@ -2123,12 +2091,9 @@ const EditChannelModal = (props) => {
       CHANNEL_OPTIONS.map((opt) => ({
         ...opt,
         // 保持 label 为纯文本以支持搜索
-        label:
-          isOpencodeGeminiCompat && opt.value === 24
-            ? OPENCODE_GEMINI_COMPAT_LABEL
-            : opt.label,
+        label: opt.label,
       })),
-    [isOpencodeGeminiCompat],
+    [],
   );
 
   const renderChannelOption = (renderProps) => {
@@ -2673,17 +2638,6 @@ const EditChannelModal = (props) => {
                       onChange={(value) => handleInputChange('type', value)}
                       disabled={isIonetLocked}
                     />
-
-                    {isOpencodeGeminiCompat && (
-                      <Banner
-                        type='info'
-                        closeIcon={null}
-                        className='mt-3 rounded-xl'
-                        description={t(
-                          '此渠道使用 opencode Gemini 兼容模式。客户端应走下方 New API OpenAI 兼容入口。',
-                        )}
-                      />
-                    )}
 
                     {inputs.type === 57 && (
                       <Banner
@@ -3395,24 +3349,7 @@ const EditChannelModal = (props) => {
                         />
                       )}
 
-                      {isOpencodeGeminiCompat && (
-                        <div>
-                          <Text strong>{t('API地址')}</Text>
-                          <Input
-                            className='mt-2'
-                            value={opencodeGeminiCompatApiAddress}
-                            disabled
-                          />
-                          <div className='mt-1 text-xs text-gray-500'>
-                            {t(
-                              '这是客户端调用地址；上游路由由渠道内部托管。',
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {!isOpencodeGeminiCompat &&
-                        inputs.type !== 3 &&
+                      {inputs.type !== 3 &&
                         inputs.type !== 8 &&
                         inputs.type !== 22 &&
                         inputs.type !== 36 &&

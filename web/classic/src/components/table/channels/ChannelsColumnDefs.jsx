@@ -51,18 +51,6 @@ import {
 } from '@douyinfe/semi-icons';
 import { FaRandom } from 'react-icons/fa';
 
-const OPENCODE_GEMINI_COMPAT_LABEL = 'opencode Gemini Compat';
-
-const isOpencodeGeminiCompatChannel = (record) => {
-  if (Number(record?.type) !== 24 || !record?.settings) return false;
-  try {
-    const settings = JSON.parse(record.settings);
-    return settings?.opencode_gemini_compat_enabled === true;
-  } catch (error) {
-    return false;
-  }
-};
-
 // Render functions
 const renderType = (type, record = {}, t) => {
   const channelInfo = record?.channel_info;
@@ -89,13 +77,9 @@ const renderType = (type, record = {}, t) => {
       );
   }
 
-  const displayLabel = isOpencodeGeminiCompatChannel(record)
-    ? OPENCODE_GEMINI_COMPAT_LABEL
-    : type2label[type]?.label;
-
   const typeTag = (
     <Tag color={type2label[type]?.color} shape='circle' prefixIcon={icon}>
-      {displayLabel}
+      {type2label[type]?.label}
     </Tag>
   );
 

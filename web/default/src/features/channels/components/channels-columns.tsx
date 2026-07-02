@@ -61,7 +61,7 @@ import {
   formatResponseTime,
   getBalanceVariant,
   getChannelTypeIcon,
-  getChannelTypeDisplayLabel,
+  getChannelTypeLabel,
   getResponseTimeConfig,
   isMultiKeyChannel,
   parseModelsList,
@@ -706,10 +706,10 @@ export function useChannelsColumns(
           }
 
           const type = row.getValue('type') as number
-          const channel = row.original as Channel
-          const typeNameKey = getChannelTypeDisplayLabel(channel)
+          const typeNameKey = getChannelTypeLabel(type)
           const typeName = t(typeNameKey)
           const iconName = getChannelTypeIcon(type)
+          const channel = row.original as Channel
           const isMultiKey = isMultiKeyChannel(channel)
           const multiKeyMode = channel.channel_info?.multi_key_mode ?? 'random'
           const MultiKeyModeIcon =
