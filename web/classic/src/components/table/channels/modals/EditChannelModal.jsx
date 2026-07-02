@@ -129,21 +129,14 @@ const PARAM_OVERRIDE_OPERATIONS_TEMPLATE = {
 const DEPRECATED_DOUBAO_CODING_PLAN_BASE_URL = 'doubao-coding-plan';
 const OPENCODE_GEMINI_COMPAT_LABEL = 'opencode Gemini Compat';
 
-function parseChannelSettings(settings) {
-  if (!settings) return {};
-  if (typeof settings === 'object') return settings;
-  if (typeof settings !== 'string' || !settings.trim()) return {};
-  try {
-    return JSON.parse(settings);
-  } catch (error) {
-    return {};
-  }
-}
-
 function isOpencodeGeminiCompatSettings(settings) {
-  return (
-    parseChannelSettings(settings)?.opencode_gemini_compat_enabled === true
-  );
+  if (!settings || typeof settings !== 'string') return false;
+  try {
+    const parsed = JSON.parse(settings);
+    return parsed?.opencode_gemini_compat_enabled === true;
+  } catch (error) {
+    return false;
+  }
 }
 
 function getNewApiClientBaseUrl() {
