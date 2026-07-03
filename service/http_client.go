@@ -57,8 +57,14 @@ func newHTTPClient(transport *http.Transport, timeout time.Duration) *http.Clien
 }
 
 func newStreamingHTTPClient(transport *http.Transport) *http.Client {
+	return newStreamingHTTPClientWithTimeout(transport, streamingResponseHeaderTimeout())
+}
+
+func newStreamingHTTPClientWithTimeout(transport *http.Transport, timeout time.Duration) *http.Client {
+	if timeout <= 0 {
+		timeout = streamingResponseHeaderTimeout()
+	}
 	streamTransport := transport.Clone()
-	timeout := streamingResponseHeaderTimeout()
 	if streamTransport.DialContext == nil {
 		dialer := &net.Dialer{
 			Timeout:   timeout,
@@ -71,10 +77,27 @@ func newStreamingHTTPClient(transport *http.Transport) *http.Client {
 	return newHTTPClient(streamTransport, 0)
 }
 
+func cloneHTTPClientWithTimeout(base *http.Client, timeout time.Duration) *http.Client {
+	if base == nil {
+		base = http.DefaultClient
+	}
+	clone := *base
+	clone.Timeout = timeout
+	return &clone
+}
+
+func timeoutSecondsToDuration(seconds int) time.Duration {
+	if seconds <= 0 {
+		return 0
+	}
+	return time.Duration(seconds) * time.Second
+}
+
 func InitHttpClient() {
 	transport := &http.Transport{
 		MaxIdleConns:        common.RelayMaxIdleConns,
 		MaxIdleConnsPerHost: common.RelayMaxIdleConnsPerHost,
+		IdleConnTimeout:     time.Duration(common.RelayIdleConnTimeout) * time.Second,
 		ForceAttemptHTTP2:   true,
 		Proxy:               http.ProxyFromEnvironment, // Support HTTP_PROXY, HTTPS_PROXY, NO_PROXY env vars
 	}
@@ -102,12 +125,39 @@ func GetHttpClientWithProxy(proxyURL string) (*http.Client, error) {
 	return NewProxyHttpClient(proxyURL)
 }
 
+// GetHttpClientWithProxyAndTimeout returns a non-stream client with an optional
+// per-channel total request timeout. A timeoutSeconds value <= 0 preserves the
+// global RELAY_TIMEOUT behavior.
+func GetHttpClientWithProxyAndTimeout(proxyURL string, timeoutSeconds int) (*http.Client, error) {
+	client, err := GetHttpClientWithProxy(proxyURL)
+	if err != nil {
+		return nil, err
+	}
+	timeout := timeoutSecondsToDuration(timeoutSeconds)
+	if timeout <= 0 {
+		return client, nil
+	}
+	return cloneHTTPClientWithTimeout(client, timeout), nil
+}
+
 // GetStreamHttpClientWithProxy returns a streaming client without a total request timeout.
 func GetStreamHttpClientWithProxy(proxyURL string) (*http.Client, error) {
 	if proxyURL == "" {
 		return GetStreamHttpClient(), nil
 	}
 	return NewStreamProxyHttpClient(proxyURL)
+}
+
+// GetStreamHttpClientWithProxyAndTimeout returns a stream client with an
+// optional per-channel connect/TLS/response-header timeout. Streaming clients
+// intentionally keep http.Client.Timeout at zero so long responses are not cut
+// off after headers have arrived.
+func GetStreamHttpClientWithProxyAndTimeout(proxyURL string, timeoutSeconds int) (*http.Client, error) {
+	timeout := timeoutSecondsToDuration(timeoutSeconds)
+	if timeout <= 0 {
+		return GetStreamHttpClientWithProxy(proxyURL)
+	}
+	return newProxyHttpClientWithTimeout(proxyURL, true, timeout, true)
 }
 
 // ResetProxyClientCache 清空代理客户端缓存，确保下次使用时重新初始化
@@ -130,36 +180,55 @@ func ResetProxyClientCache() {
 
 // NewProxyHttpClient 创建支持代理的 HTTP 客户端
 func NewProxyHttpClient(proxyURL string) (*http.Client, error) {
-	return newProxyHttpClient(proxyURL, false)
+	return newProxyHttpClientWithTimeout(proxyURL, false, 0, true)
 }
 
 // NewStreamProxyHttpClient 创建支持代理的流式 HTTP 客户端。
 func NewStreamProxyHttpClient(proxyURL string) (*http.Client, error) {
-	return newProxyHttpClient(proxyURL, true)
+	return newProxyHttpClientWithTimeout(proxyURL, true, 0, true)
 }
 
-func newProxyHttpClient(proxyURL string, stream bool) (*http.Client, error) {
+func newProxyHttpClientWithTimeout(proxyURL string, stream bool, timeoutOverride time.Duration, useCache bool) (*http.Client, error) {
 	if proxyURL == "" {
-		client := GetHttpClient()
 		if stream {
-			client = GetStreamHttpClient()
+			if timeoutOverride > 0 {
+				baseClient := GetHttpClient()
+				if baseClient != nil {
+					if transport, ok := baseClient.Transport.(*http.Transport); ok && transport != nil {
+						return newStreamingHTTPClientWithTimeout(transport, timeoutOverride), nil
+					}
+				}
+			}
+			client := GetStreamHttpClient()
+			if client != nil {
+				return client, nil
+			}
+			return http.DefaultClient, nil
 		}
+		client := GetHttpClient()
 		if client != nil {
 			return client, nil
 		}
 		return http.DefaultClient, nil
 	}
 
-	proxyClientLock.Lock()
-	cache := proxyClients
-	if stream {
-		cache = streamProxyClients
+	cacheKey := proxyURL
+	if timeoutOverride > 0 {
+		cacheKey = fmt.Sprintf("%s|timeout=%d", proxyURL, int64(timeoutOverride/time.Second))
 	}
-	if client, ok := cache[proxyURL]; ok {
+
+	if useCache {
+		proxyClientLock.Lock()
+		cache := proxyClients
+		if stream {
+			cache = streamProxyClients
+		}
+		if client, ok := cache[cacheKey]; ok {
+			proxyClientLock.Unlock()
+			return client, nil
+		}
 		proxyClientLock.Unlock()
-		return client, nil
 	}
-	proxyClientLock.Unlock()
 
 	parsedURL, err := url.Parse(proxyURL)
 	if err != nil {
@@ -171,6 +240,7 @@ func newProxyHttpClient(proxyURL string, stream bool) (*http.Client, error) {
 		transport := &http.Transport{
 			MaxIdleConns:        common.RelayMaxIdleConns,
 			MaxIdleConnsPerHost: common.RelayMaxIdleConnsPerHost,
+			IdleConnTimeout:     time.Duration(common.RelayIdleConnTimeout) * time.Second,
 			ForceAttemptHTTP2:   true,
 			Proxy:               http.ProxyURL(parsedURL),
 		}
@@ -179,17 +249,23 @@ func newProxyHttpClient(proxyURL string, stream bool) (*http.Client, error) {
 		}
 		var client *http.Client
 		if stream {
-			client = newStreamingHTTPClient(transport)
+			if timeoutOverride > 0 {
+				client = newStreamingHTTPClientWithTimeout(transport, timeoutOverride)
+			} else {
+				client = newStreamingHTTPClient(transport)
+			}
 		} else {
 			client = newHTTPClient(transport, time.Duration(common.RelayTimeout)*time.Second)
 		}
-		proxyClientLock.Lock()
-		if stream {
-			streamProxyClients[proxyURL] = client
-		} else {
-			proxyClients[proxyURL] = client
+		if useCache {
+			proxyClientLock.Lock()
+			if stream {
+				streamProxyClients[cacheKey] = client
+			} else {
+				proxyClients[cacheKey] = client
+			}
+			proxyClientLock.Unlock()
 		}
-		proxyClientLock.Unlock()
 		return client, nil
 
 	case "socks5", "socks5h":
@@ -209,8 +285,12 @@ func newProxyHttpClient(proxyURL string, stream bool) (*http.Client, error) {
 		// proxy.SOCKS5 使用 tcp 参数，所有 TCP 连接包括 DNS 查询都将通过代理进行。行为与 socks5h 相同
 		var forward proxy.Dialer = proxy.Direct
 		if stream {
+			streamTimeout := streamingResponseHeaderTimeout()
+			if timeoutOverride > 0 {
+				streamTimeout = timeoutOverride
+			}
 			forward = &net.Dialer{
-				Timeout:   streamingResponseHeaderTimeout(),
+				Timeout:   streamTimeout,
 				KeepAlive: 30 * time.Second,
 			}
 		}
@@ -222,6 +302,7 @@ func newProxyHttpClient(proxyURL string, stream bool) (*http.Client, error) {
 		transport := &http.Transport{
 			MaxIdleConns:        common.RelayMaxIdleConns,
 			MaxIdleConnsPerHost: common.RelayMaxIdleConnsPerHost,
+			IdleConnTimeout:     time.Duration(common.RelayIdleConnTimeout) * time.Second,
 			ForceAttemptHTTP2:   true,
 			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 				return dialer.Dial(network, addr)
@@ -233,17 +314,23 @@ func newProxyHttpClient(proxyURL string, stream bool) (*http.Client, error) {
 
 		var client *http.Client
 		if stream {
-			client = newStreamingHTTPClient(transport)
+			if timeoutOverride > 0 {
+				client = newStreamingHTTPClientWithTimeout(transport, timeoutOverride)
+			} else {
+				client = newStreamingHTTPClient(transport)
+			}
 		} else {
 			client = newHTTPClient(transport, time.Duration(common.RelayTimeout)*time.Second)
 		}
-		proxyClientLock.Lock()
-		if stream {
-			streamProxyClients[proxyURL] = client
-		} else {
-			proxyClients[proxyURL] = client
+		if useCache {
+			proxyClientLock.Lock()
+			if stream {
+				streamProxyClients[cacheKey] = client
+			} else {
+				proxyClients[cacheKey] = client
+			}
+			proxyClientLock.Unlock()
 		}
-		proxyClientLock.Unlock()
 		return client, nil
 
 	default:

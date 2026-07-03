@@ -488,9 +488,9 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 	var client *http.Client
 	var err error
 	if info.IsStream {
-		client, err = service.GetStreamHttpClientWithProxy(info.ChannelSetting.Proxy)
+		client, err = service.GetStreamHttpClientWithProxyAndTimeout(info.ChannelSetting.Proxy, info.ChannelSetting.RequestTimeoutSeconds)
 	} else {
-		client, err = service.GetHttpClientWithProxy(info.ChannelSetting.Proxy)
+		client, err = service.GetHttpClientWithProxyAndTimeout(info.ChannelSetting.Proxy, info.ChannelSetting.RequestTimeoutSeconds)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("new proxy http client failed: %w", err)
