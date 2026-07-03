@@ -277,6 +277,7 @@ const SENSITIVE_FORM_FIELDS = [
   'force_format',
   'thinking_to_content',
   'proxy',
+  'request_timeout_seconds',
   'pass_through_body_enabled',
   'system_prompt',
   'system_prompt_override',
@@ -328,6 +329,7 @@ function hasAdvancedSettingsValues(values: ChannelFormValues): boolean {
     values.priority ||
     values.weight ||
     values.proxy?.trim() ||
+    Number(values.request_timeout_seconds) > 0 ||
     values.system_prompt?.trim() ||
     values.force_format ||
     values.thinking_to_content ||
@@ -729,6 +731,7 @@ export function ChannelMutateDrawer({
     'disable_task_polling_sleep'
   )
   const currentProxy = form.watch('proxy')
+  const currentRequestTimeoutSeconds = form.watch('request_timeout_seconds')
   const currentSystemPrompt = form.watch('system_prompt')
   const currentSystemPromptOverride = form.watch('system_prompt_override')
   const currentAllowServiceTier = form.watch('allow_service_tier')
@@ -934,6 +937,7 @@ export function ChannelMutateDrawer({
     currentResponsesTranscriptReplayEnabled ||
     currentDisableTaskPollingSleep ||
     currentProxy?.trim() ||
+    Number(currentRequestTimeoutSeconds) > 0 ||
     currentSystemPrompt?.trim() ||
     currentSystemPromptOverride
   )
@@ -4060,6 +4064,38 @@ export function ChannelMutateDrawer({
                                 )}
                               />
                             </div>
+
+                            <FormField
+                              control={form.control}
+                              name='request_timeout_seconds'
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>
+                                    {t('Request Timeout (seconds)')}
+                                  </FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      type='number'
+                                      min={0}
+                                      step={1}
+                                      placeholder='0'
+                                      value={field.value ?? 0}
+                                      onChange={(event) =>
+                                        field.onChange(
+                                          Number(event.target.value) || 0
+                                        )
+                                      }
+                                    />
+                                  </FormControl>
+                                  <FormDescription>
+                                    {t(
+                                      '0 inherits the global timeout. For streaming requests, this controls connect, TLS, and upstream response-header timeout without limiting stream duration.'
+                                    )}
+                                  </FormDescription>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
 
                             <FormField
                               control={form.control}

@@ -191,6 +191,7 @@ const EditChannelModal = (props) => {
     force_format: false,
     thinking_to_content: false,
     proxy: '',
+    request_timeout_seconds: 0,
     pass_through_body_enabled: false,
     system_prompt: '',
     system_prompt_override: false,
@@ -514,6 +515,7 @@ const EditChannelModal = (props) => {
     force_format: false,
     thinking_to_content: false,
     proxy: '',
+    request_timeout_seconds: 0,
     pass_through_body_enabled: false,
     responses_transcript_replay_enabled: false,
     system_prompt: '',
@@ -865,6 +867,8 @@ const EditChannelModal = (props) => {
           data.thinking_to_content =
             parsedSettings.thinking_to_content || false;
           data.proxy = parsedSettings.proxy || '';
+          data.request_timeout_seconds =
+            Number(parsedSettings.request_timeout_seconds) || 0;
           data.pass_through_body_enabled =
             parsedSettings.pass_through_body_enabled || false;
           data.system_prompt = parsedSettings.system_prompt || '';
@@ -875,6 +879,7 @@ const EditChannelModal = (props) => {
           data.force_format = false;
           data.thinking_to_content = false;
           data.proxy = '';
+          data.request_timeout_seconds = 0;
           data.pass_through_body_enabled = false;
           data.system_prompt = '';
           data.system_prompt_override = false;
@@ -883,6 +888,7 @@ const EditChannelModal = (props) => {
         data.force_format = false;
         data.thinking_to_content = false;
         data.proxy = '';
+        data.request_timeout_seconds = 0;
         data.pass_through_body_enabled = false;
         data.system_prompt = '';
         data.system_prompt_override = false;
@@ -996,6 +1002,7 @@ const EditChannelModal = (props) => {
         force_format: data.force_format,
         thinking_to_content: data.thinking_to_content,
         proxy: data.proxy,
+        request_timeout_seconds: data.request_timeout_seconds,
         pass_through_body_enabled: data.pass_through_body_enabled,
         responses_transcript_replay_enabled:
           data.responses_transcript_replay_enabled,
@@ -1038,6 +1045,7 @@ const EditChannelModal = (props) => {
         (data.priority && data.priority !== 0) ||
         (data.weight && data.weight !== 0) ||
         (data.proxy && data.proxy.trim()) ||
+        Number(data.request_timeout_seconds) > 0 ||
         (data.system_prompt && data.system_prompt.trim()) ||
         data.thinking_to_content ||
         data.pass_through_body_enabled ||
@@ -1383,6 +1391,7 @@ const EditChannelModal = (props) => {
       force_format: false,
       thinking_to_content: false,
       proxy: '',
+      request_timeout_seconds: 0,
       pass_through_body_enabled: false,
       responses_transcript_replay_enabled: false,
       system_prompt: '',
@@ -1754,6 +1763,7 @@ const EditChannelModal = (props) => {
       force_format: localInputs.force_format || false,
       thinking_to_content: localInputs.thinking_to_content || false,
       proxy: localInputs.proxy || '',
+      request_timeout_seconds: Number(localInputs.request_timeout_seconds) || 0,
       pass_through_body_enabled: localInputs.pass_through_body_enabled || false,
       system_prompt: localInputs.system_prompt || '',
       system_prompt_override: localInputs.system_prompt_override || false,
@@ -1841,6 +1851,7 @@ const EditChannelModal = (props) => {
     delete localInputs.force_format;
     delete localInputs.thinking_to_content;
     delete localInputs.proxy;
+    delete localInputs.request_timeout_seconds;
     delete localInputs.pass_through_body_enabled;
     delete localInputs.system_prompt;
     delete localInputs.system_prompt_override;
@@ -2537,6 +2548,7 @@ const EditChannelModal = (props) => {
                   <Form.Switch field='pass_through_body_enabled' label={t('透传请求体')} checkedText={t('开')} uncheckedText={t('关')} onChange={(value) => handleChannelSettingsChange('pass_through_body_enabled', value)} extraText={t('启用请求体透传功能')} />
                   <Form.Switch field='responses_transcript_replay_enabled' label={t('加密内容校验重试')} checkedText={t('开')} uncheckedText={t('关')} onChange={(value) => handleChannelOtherSettingsChange('responses_transcript_replay_enabled', value)} extraText={t('遇到加密内容校验失败时，自动清理无效推理内容并重试')} />
 
+                  <Form.Input field='request_timeout_seconds' label={t('请求超时（秒）')} type='number' min={0} placeholder='0' onChange={(value) => handleChannelSettingsChange('request_timeout_seconds', Number(value) || 0)} extraText={t('0 表示继承全局超时。流式请求中，此项控制连接、TLS 和等待上游响应头的超时，不限制流式响应总时长')} />
                   <Form.Input field='proxy' label={t('代理地址')} placeholder={t('例如: socks5://user:pass@host:port')} onChange={(value) => handleChannelSettingsChange('proxy', value)} showClear extraText={t('用于配置网络代理，支持 socks5 协议')} />
 
                   <Form.TextArea field='system_prompt' label={t('系统提示词')} placeholder={t('输入系统提示词，用户的系统提示词将优先于此设置')} onChange={(value) => handleChannelSettingsChange('system_prompt', value)} autosize showClear extraText={t('用户优先：如果用户在请求中指定了系统提示词，将优先使用用户的设置')} />

@@ -945,6 +945,9 @@ func (channel *Channel) ValidateSettings() error {
 			return err
 		}
 	}
+	if channelParams.RequestTimeoutSeconds < 0 {
+		return fmt.Errorf("request_timeout_seconds must be greater than or equal to 0")
+	}
 	channelOtherSettings := &dto.ChannelOtherSettings{}
 	if channel.OtherSettings != "" {
 		err := common.UnmarshalJsonStr(channel.OtherSettings, channelOtherSettings)
